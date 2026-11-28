@@ -54,7 +54,7 @@ use serde_json::json;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-const ACCOUNTS: &[&str] = &["mapbox_token", "google_maps_key", "claude_api_key"];
+const ACCOUNTS: &[&str] = &["mapbox_token", "google_maps_key"];
 
 fn keys_path(app_data_dir: &Path) -> PathBuf {
     app_data_dir.join("api_keys.json")
@@ -159,22 +159,6 @@ pub async fn delete_api_key(
 #[tauri::command]
 pub async fn test_api_key(account: String, key: String) -> Result<bool, String> {
     match account.as_str() {
-        "claude_api_key" => {
-            let client = Client::new();
-            let res = client
-                .post("https://api.anthropic.com/v1/messages")
-                .header("x-api-key", &key)
-                .header("anthropic-version", "2023-06-01")
-                .json(&json!({
-                    "model": "claude-haiku-4-5-20251001",
-                    "max_tokens": 1,
-                    "messages": [{"role": "user", "content": "ping"}]
-                }))
-                .send()
-                .await
-                .map_err(|e| format!("request failed: {e}"))?;
-            Ok(res.status().as_u16() != 401)
-        }
         "mapbox_token" => {
             let client = Client::new();
             let res = client
@@ -232,5 +216,48 @@ pub fn migrate_keys_from_sqlite(conn: &rusqlite::Connection, app_data_dir: &Path
             }
             Err(_) => {}
         }
+    }
+}
+
+/// Keys for features that have been removed from the app. Nothing reads them
+/// anymore and there's no UI to delete them, so they're purged at startup.
+const RETIRED_ACCOUNTS: &[&str] = &["claude_api_key"];
+
+/// Called once at startup: deletes saved keys for removed features from both
+/// the JSON key file and the legacy SQLite settings table. Best effort.
+pub fn remove_retired_keys(conn: &rusqlite::Connection, app_data_dir: &Path) {
+    for account in RETIRED_ACCOUNTS {
+        let _ = delete_key(app_data_dir, account);
+        let _ = conn.execute("DELETE FROM settings WHERE key = ?1", params![account]);
+    }
+}
+
+#[cfg(test)]
+mod retired_key_tests {
+    use super::*;
+
+    #[test]
+    fn remove_retired_keys_deletes_only_retired_accounts() {
+        let tmp = tempfile::tempdir().unwrap();
+        set_key(tmp.path(), "mapbox_token", "pk.test").unwrap();
+        set_key(tmp.path(), "claude_api_key", "sk-ant-test").unwrap();
+
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)", [])
+            .unwrap();
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES ('claude_api_key', 'sk-ant-old')",
+            [],
+        )
+        .unwrap();
+
+        remove_retired_keys(&conn, tmp.path());
+
+        assert_eq!(get_key(tmp.path(), "claude_api_key").unwrap(), None);
+        assert_eq!(get_key(tmp.path(), "mapbox_token").unwrap().as_deref(), Some("pk.test"));
+        let remaining: i64 = conn
+            .query_row("SELECT COUNT(*) FROM settings", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(remaining, 0);
     }
 }

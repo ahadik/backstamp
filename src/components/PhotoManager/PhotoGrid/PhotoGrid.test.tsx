@@ -32,7 +32,6 @@ const defaultUIState: UIState = {
   photoFilters: { dateAfter: null, dateBefore: null, cameras: null },
   mapboxToken: null,
   googleMapsKey: null,
-  claudeApiKey: null,
   error: null,
 };
 

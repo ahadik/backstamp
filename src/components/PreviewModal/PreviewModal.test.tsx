@@ -81,7 +81,6 @@ const baseUI: UIState = {
   photoFilters: { dateAfter: null, dateBefore: null, cameras: null },
   mapboxToken: "pk.test",
   googleMapsKey: null,
-  claudeApiKey: null,
   error: null,
 };
 

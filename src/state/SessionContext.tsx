@@ -104,8 +104,8 @@ export const initialState: SessionState = {
 
 /**
  * Merge an edit into a photo. The stored offset is derived here, at the single
- * point every edit passes through, so a date set by the inspector, a drop, a
- * track snap, or a Vibe Tag proposal all leave it consistent with the zone.
+ * point every edit passes through, so a date set by the inspector, a drop, or
+ * a track snap all leave it consistent with the zone.
  */
 function applyEdit(photo: Photo, edit: Partial<Metadata>): Photo {
   const changes = withDerivedOffset(photo.currentMetadata, edit);

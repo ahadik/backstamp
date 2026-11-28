@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
+import { Settings } from "luxon";
 import {
   withDerivedOffset,
   utcOffsetFor,
@@ -87,6 +88,28 @@ describe("zonedInstant", () => {
     const dt = zonedInstant("2026-03-08", "02:30:00", "America/Denver");
     expect(dt).not.toBeNull();
     expect(dt?.toFormat("ZZ")).toBe("-06:00");
+  });
+
+  describe("does not depend on today's date", () => {
+    const realNow = Settings.now;
+    afterEach(() => { Settings.now = realNow; });
+
+    // luxon resolves ambiguous times using the zone's offset *now*, so these
+    // cases used to pass in summer and fail in winter. Pin the clock to both.
+    for (const today of ["2026-07-01T12:00:00Z", "2026-12-01T12:00:00Z"]) {
+      it(`resolves DST edges the same way when today is ${today.slice(0, 10)}`, () => {
+        Settings.now = () => Date.parse(today);
+        expect(zonedInstant("2026-11-01", "01:30:00", "America/Denver")?.toISO())
+          .toBe("2026-11-01T01:30:00.000-06:00");
+        expect(zonedInstant("2026-11-01", "03:00:00", "America/Denver")?.toISO())
+          .toBe("2026-11-01T03:00:00.000-07:00");
+        expect(zonedInstant("2026-03-08", "02:30:00", "America/Denver")?.toISO())
+          .toBe("2026-03-08T03:30:00.000-06:00");
+        // Southern hemisphere: Auckland falls back on 2026-04-05, 03:00 -> 02:00.
+        expect(zonedInstant("2026-04-05", "02:30:00", "Pacific/Auckland")?.toFormat("ZZ"))
+          .toBe("+13:00");
+      });
+    }
   });
 });
 

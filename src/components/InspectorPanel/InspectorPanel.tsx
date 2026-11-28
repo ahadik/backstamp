@@ -3,7 +3,6 @@ import { useUI } from "../../state/UIContext";
 import { DateTimeSection } from "./DateTimeSection/DateTimeSection";
 import { CameraSection } from "./CameraSection/CameraSection";
 import { LocationSection } from "./LocationSection/LocationSection";
-import { VibeTagSection } from "./VibeTagSection/VibeTagSection";
 import styles from "./InspectorPanel.module.css";
 
 interface InspectorPanelProps {
@@ -45,12 +44,8 @@ export function InspectorPanel({ onOpenSettings }: InspectorPanelProps) {
           selectedPhotos={selectedPhotos}
           onOpenSettings={onOpenSettings}
         />
-        <VibeTagSection
-          selectedPhotos={selectedPhotos}
-          onOpenSettings={onOpenSettings}
-        />
       </div>
-      {uiState.mapboxToken && uiState.claudeApiKey && (
+      {uiState.mapboxToken && (
         <div className={styles.footer}>
           <button className={`btn btn-low btn-secondary ${styles.manageKeysButton}`} onClick={onOpenSettings}>
             Manage API Keys

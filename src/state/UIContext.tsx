@@ -11,7 +11,6 @@ export interface UIState {
   photoFilters: PhotoFilters; // session-only view filters, never persisted
   mapboxToken: string | null;
   googleMapsKey: string | null;
-  claudeApiKey: string | null;
   error: string | null;
 }
 
@@ -24,7 +23,6 @@ type UIAction =
   | { type: "RESET_PHOTO_FILTERS" }
   | { type: "SET_MAPBOX_TOKEN"; token: string | null }
   | { type: "SET_GOOGLE_MAPS_KEY"; key: string | null }
-  | { type: "SET_CLAUDE_API_KEY"; key: string | null }
   | { type: "SET_ERROR"; error: string | null }
   | { type: "RESTORE_UI"; workingTimezone: string; gridColumns: number; mapPanelHeight: number };
 
@@ -36,7 +34,6 @@ const initialState: UIState = {
   photoFilters: EMPTY_PHOTO_FILTERS,
   mapboxToken: null,
   googleMapsKey: null,
-  claudeApiKey: null,
   error: null,
 };
 
@@ -58,8 +55,6 @@ function uiReducer(state: UIState, action: UIAction): UIState {
       return { ...state, mapboxToken: action.token };
     case "SET_GOOGLE_MAPS_KEY":
       return { ...state, googleMapsKey: action.key };
-    case "SET_CLAUDE_API_KEY":
-      return { ...state, claudeApiKey: action.key };
     case "SET_ERROR":
       return { ...state, error: action.error };
     case "RESTORE_UI":
