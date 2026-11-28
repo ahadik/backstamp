@@ -1,4 +1,4 @@
-import { DateTime } from "luxon";
+import { DateTime, IANAZone } from "luxon";
 
 /**
  * The single place in the app that knows how timezones work.
@@ -15,14 +15,20 @@ import { DateTime } from "luxon";
 /** Used when a photo has a date but no time set. */
 const DEFAULT_TIME = "00:00:00";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Build the instant for a wall-clock date + time interpreted in `zone`.
  *
- * DST edge cases follow luxon's defaults, which match how cameras behave:
+ * DST edge cases are resolved here, deterministically:
  * - Ambiguous times (the repeated hour at fall-back) resolve to the *earlier*
- *   offset, i.e. still-DST. A camera that reads 01:30 twice recorded the first.
+ *   instant, i.e. still-DST. A camera that reads 01:30 twice recorded the first.
  * - Nonexistent times (the skipped hour at spring-forward) shift forward to the
  *   post-transition offset rather than becoming invalid.
+ *
+ * This can't be left to luxon: for an ambiguous time it picks whichever offset
+ * the zone is using *today*, so the same photo would get -06:00 if edited in
+ * summer and -07:00 if edited in winter.
  *
  * Returns null if the inputs don't parse or the zone is unknown.
  */
@@ -32,7 +38,32 @@ export function zonedInstant(
   zone: string | null
 ): DateTime | null {
   if (!date || !zone) return null;
-  const dt = DateTime.fromISO(`${date}T${time ?? DEFAULT_TIME}`, { zone });
+  const ianaZone = IANAZone.create(zone);
+  if (!ianaZone.isValid) return null;
+  // Parsing as UTC gives the wall-clock fields as a plain number, free of any zone.
+  const wall = DateTime.fromISO(`${date}T${time ?? DEFAULT_TIME}`, { zone: "UTC" });
+  if (!wall.isValid) return null;
+  const wallMs = wall.toMillis();
+
+  // Every offset that could apply near this wall time. A transition is never
+  // closer than a day to another one, so the offsets a day either side cover it.
+  const offsets = new Set([
+    ianaZone.offset(wallMs - DAY_MS),
+    ianaZone.offset(wallMs),
+    ianaZone.offset(wallMs + DAY_MS),
+  ]);
+  // An offset is a real reading of this wall time if the zone actually uses
+  // that offset at the instant it implies. Two matches: ambiguous. None: a gap.
+  const instants = [...offsets]
+    .filter((offset) => ianaZone.offset(wallMs - offset * 60_000) === offset)
+    .map((offset) => wallMs - offset * 60_000);
+
+  const millis = instants.length > 0
+    ? Math.min(...instants)
+    // In a gap, read the time with the pre-transition offset; viewed in the
+    // zone that lands just past the jump (02:30 MST shows as 03:30 MDT).
+    : wallMs - ianaZone.offset(wallMs - DAY_MS) * 60_000;
+  const dt = DateTime.fromMillis(millis, { zone: ianaZone });
   return dt.isValid ? dt : null;
 }
 
