@@ -136,13 +136,13 @@ describe("uiReducer", () => {
       expect(next.photoFilters).toEqual({ dateAfter: null, dateBefore: null, cameras: null });
     });
 
-    it("preserves mapboxToken and claudeApiKey from current state", () => {
-      const withKeys = { ...uiInitialState, mapboxToken: "pk.test", claudeApiKey: "sk.test" };
+    it("preserves mapboxToken and googleMapsKey from current state", () => {
+      const withKeys = { ...uiInitialState, mapboxToken: "pk.test", googleMapsKey: "AIza.test" };
       const next = uiReducer(withKeys, {
         type: "RESTORE_UI", workingTimezone: "UTC", gridColumns: 5, mapPanelHeight: 200,
       });
       expect(next.mapboxToken).toBe("pk.test");
-      expect(next.claudeApiKey).toBe("sk.test");
+      expect(next.googleMapsKey).toBe("AIza.test");
     });
   });
 

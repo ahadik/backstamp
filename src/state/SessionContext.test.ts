@@ -636,8 +636,8 @@ describe("sessionReducer", () => {
 // ── Offset derivation ─────────────────────────────────────────────────────────
 //
 // The stored offset follows date + time + zone for every edit, whichever
-// control produced it — the inspector, a drag-and-drop, a track snap, a Vibe
-// Tag proposal — so the reducer derives it rather than trusting each writer.
+// control produced it — the inspector, a drag-and-drop, a track snap — so the
+// reducer derives it rather than trusting each writer.
 
 describe("sessionReducer offset derivation", () => {
   function withMeta(id: string, meta: Partial<Metadata>): Photo {

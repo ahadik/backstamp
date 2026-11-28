@@ -64,11 +64,6 @@ Import GPX files to view the recorded route on the main map and auto-tag photo l
 
 ![Drop photos to inherit values](./media/gpx.gif)
 
-### Tag with Vibes
-If pointing and clicking is too tedious, use Vibe Tagging (BYO Claude API key) to set values with plain language.
-
-![Drop photos to inherit values](./media/vibe.gif)
-
 ### Robust File Management
 Write your changes to disk only when you're ready, and rollback changes if you've made a mistake. The industry standard `ExifTool` is used under the hood to ensure your photos aren't corrupted and metadata is written appropriately.
 
@@ -77,7 +72,7 @@ Write your changes to disk only when you're ready, and rollback changes if you'v
 ## FAQs
 1. **Can I just install this like a regular app?** Yes on Apple Silicon Macs you can download the DMG from the [Releases page](/releases) and install it just like any other Mac app. Following the instructions in the Install section for details.
 
-2. **Do I need to configure anything to use this?** Yes! Basic functionality works out of the box. However, you will need to provide a MapBox API key for location functionality (and also an optional Google Maps API key for improved geocoding). You will also need to provide an Anthropic API key for Vibe Tagging. See the API Keys section below for details.
+2. **Do I need to configure anything to use this?** Yes! Basic functionality works out of the box. However, you will need to provide a MapBox API key for location functionality (and also an optional Google Maps API key for improved geocoding). See the API Keys section below for details.
 
 3. **Does this work with Lightroom and other photo management software?** Yes. However you will need to ensure that your photo management software writes metadata to the image files or sidecars instead of internal application databases. See the Lightroom workflow section below for details.
 
@@ -135,13 +130,6 @@ When set, replaces Mapbox for location type-ahead search and coordinate lookup. 
 4. Click the pencil icon to edit the new key, then under **API restrictions** choose **Restrict key** and select **Places API (New)**. Save.
    - HTTP referrer restrictions do not apply to a desktop app, so leave application restrictions set to **None**.
 5. Paste the key (starts with `AIza`) into Backstamp → Settings → **Google Maps API Key**.
-
-#### Anthropic (required for Vibe Tag)
-
-Required for the Vibe Tag natural-language metadata entry panel.
-
-1. Go to [console.anthropic.com](https://console.anthropic.com) and create an API key.
-2. Paste it into Backstamp → Settings → **Anthropic API Key**.
 
 ### Photo Management Workflows
 Most users likely use something like Adobe Lightroom to manage their photos.
@@ -224,7 +212,7 @@ npm run test:ui         # browser UI
 npm run test:coverage   # coverage report
 ```
 
-Tests live alongside the source they cover (e.g. `SessionContext.test.ts` next to `SessionContext.tsx`). The suite covers state reducers, Tauri IPC argument shapes, utility logic (apply payload building, GPX timestamp matching, timezone offset calculation, metadata field derivation, Claude proposal validation, selector grouping), drag-and-drop state machine, metadata inheritance and GPS interpolation, and component rendering for `PhotoTile`, `PhotoGrid`, `ImportModal`, `ApplyModal`, `SettingsModal`, `DateTimeSection`, `CameraSection`, `VibeTagSection`, `MapPanel`, `TopBar`, and `CameraConflictDialog`. Tauri IPC calls are mocked — no running desktop app is required.
+Tests live alongside the source they cover (e.g. `SessionContext.test.ts` next to `SessionContext.tsx`). The suite covers state reducers, Tauri IPC argument shapes, utility logic (apply payload building, GPX timestamp matching, timezone offset calculation, metadata field derivation, selector grouping), drag-and-drop state machine, metadata inheritance and GPS interpolation, and component rendering for `PhotoTile`, `PhotoGrid`, `ImportModal`, `ApplyModal`, `SettingsModal`, `DateTimeSection`, `CameraSection`, `MapPanel`, `TopBar`, and `CameraConflictDialog`. Tauri IPC calls are mocked — no running desktop app is required.
 
 **Rust (Cargo):**
 
@@ -356,7 +344,7 @@ backstamp/
 │   │   ├── TopBar/                         # Apply, Roll Back, Reset buttons + photo count
 │   │   ├── ApplyModal/                     # Two-phase apply progress overlay (applying → undoing)
 │   │   ├── ImportModal/                    # Import progress overlay with cancel button and error list
-│   │   ├── SettingsModal/                  # API key management (Mapbox, Google Maps, Anthropic)
+│   │   ├── SettingsModal/                  # API key management (Mapbox, Google Maps)
 │   │   ├── common/
 │   │   │   ├── CameraConflictDialog/       # Gap-drop camera data conflict resolution
 │   │   │   ├── ConfirmDialog/              # Generic confirmation overlay
@@ -374,8 +362,7 @@ backstamp/
 │   │   ├── InspectorPanel/
 │   │   │   ├── DateTimeSection/            # Date, time, timezone, hour-increment controls
 │   │   │   ├── CameraSection/              # Make, Model, Lens, Film corpus comboboxes
-│   │   │   ├── LocationSection/            # Mapbox mini-map, geocoding search, timezone mismatch alert
-│   │   │   └── VibeTagSection/             # Claude chat interface for natural-language tagging
+│   │   │   └── LocationSection/            # Mapbox mini-map, geocoding search, timezone mismatch alert
 │   │   └── MapPanel/                       # Full-width Mapbox panel with photo clusters + GPX routes
 │   ├── hooks/
 │   │   ├── useDragDrop.ts                  # Drag-reorder state machine
@@ -392,8 +379,7 @@ backstamp/
 │   │   ├── gpxMatching.ts                  # Track-point matching with timestamp interpolation
 │   │   ├── inspectorUtils.ts               # deriveFieldValue(), buildPendingChange()
 │   │   ├── timezone.ts                     # DST-correct UTC offset calculation
-│   │   ├── timezones.ts                    # IANA timezone list
-│   │   └── vibeTag.ts                      # Claude API client with tool-use loop + proposal validation
+│   │   └── timezones.ts                    # IANA timezone list
 │   ├── test/                               # Test harness setup
 │   │   ├── setup.ts                        # jest-dom + ResizeObserver mock
 │   │   └── smoke.test.ts
@@ -435,7 +421,6 @@ See [`product-requirements/technical-architecture.md`](product-requirements/tech
 - **tzf-rs v1** — fast timezone-from-coordinates lookup (no network required)
 - **Mapbox GL JS** — map rendering, photo clustering, GPX route overlays, and location search fallback (user-supplied API key)
 - **Google Maps Places API (New)** — optional; replaces Mapbox for location type-ahead search and coordinate lookup when a Google Maps key is configured (user-supplied API key)
-- **Claude API** (`claude-sonnet-4-6`) — natural language metadata entry via the Vibe Tag panel, with tool use for geocoding (user-supplied API key)
 - No external state library — React `useReducer` + `useContext` only
 
 ## Backstamp Backstory
@@ -459,5 +444,5 @@ Phased plans live in [`product-specs/planning/`](product-specs/planning/).
 | 7 — Map Panel (Mapbox) + Location section | [08-map-panel-location.md](product-specs/planning/08-map-panel-location.md) | Complete |
 | 8 — GPX import and auto-tagging | [09-gpx-import-autotagging.md](product-specs/planning/09-gpx-import-autotagging.md) | Complete |
 | 9 — Camera/Lens/Film corpus UI | [10-camera-corpus-ui.md](product-specs/planning/10-camera-corpus-ui.md) | Complete |
-| 10 — Vibe Tag / Claude integration | [11-vibe-tag.md](product-specs/planning/11-vibe-tag.md) | Complete |
+| 10 — Vibe Tag / Claude integration | [11-vibe-tag.md](product-specs/planning/11-vibe-tag.md) | Removed in v1.0.0 |
 | 11 — Session persistence and restore | [12-session-persistence.md](product-specs/planning/12-session-persistence.md) | Complete |

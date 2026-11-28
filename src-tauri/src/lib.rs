@@ -35,6 +35,7 @@ fn init_app_state(app: &tauri::App) -> Result<AppState, String> {
     let db = session::init_db(&app_data_dir)
         .map_err(|e| format!("failed to initialize database: {e}"))?;
     api_keys::migrate_keys_from_sqlite(&db, &app_data_dir);
+    api_keys::remove_retired_keys(&db, &app_data_dir);
 
     let exiftool = ExiftoolProcess::start(&app.handle())
         .map_err(|e| format!("failed to start exiftool: {e}"))?;

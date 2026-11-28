@@ -28,7 +28,6 @@ const baseUI: UIState = {
   photoFilters: { dateAfter: null, dateBefore: null, cameras: null },
   mapboxToken: null,
   googleMapsKey: null,
-  claudeApiKey: null,
   error: null,
 };
 
@@ -54,7 +53,8 @@ describe("rendering", () => {
     setupMocks();
     render(<SettingsModal isOpen onClose={onClose} />);
     expect(screen.getByText("Mapbox API Key")).toBeInTheDocument();
-    expect(screen.getByText("Anthropic API Key")).toBeInTheDocument();
+    expect(screen.getByText("Google Maps API Key")).toBeInTheDocument();
+    expect(screen.queryByText("Anthropic API Key")).not.toBeInTheDocument();
   });
 
   it("displays masked key when savedValue is set", () => {
@@ -65,7 +65,7 @@ describe("rendering", () => {
   });
 
   it("does not render Remove button when savedValue is null", () => {
-    setupMocks({ mapboxToken: null, claudeApiKey: null });
+    setupMocks({ mapboxToken: null });
     render(<SettingsModal isOpen onClose={onClose} />);
     expect(screen.queryByRole("button", { name: /remove/i })).not.toBeInTheDocument();
   });
@@ -116,14 +116,14 @@ describe("Remove", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "SET_MAPBOX_TOKEN", token: null });
   });
 
-  it("calls deleteApiKey and dispatches SET_CLAUDE_API_KEY null", async () => {
-    const { dispatch } = setupMocks({ claudeApiKey: "sk-ant-test" });
+  it("calls deleteApiKey and dispatches SET_GOOGLE_MAPS_KEY null", async () => {
+    const { dispatch } = setupMocks({ googleMapsKey: "AIza-test" });
     render(<SettingsModal isOpen onClose={onClose} />);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /remove/i }));
     });
-    expect(tauriCommands.deleteApiKey).toHaveBeenCalledWith("claude_api_key");
-    expect(dispatch).toHaveBeenCalledWith({ type: "SET_CLAUDE_API_KEY", key: null });
+    expect(tauriCommands.deleteApiKey).toHaveBeenCalledWith("google_maps_key");
+    expect(dispatch).toHaveBeenCalledWith({ type: "SET_GOOGLE_MAPS_KEY", key: null });
   });
 });
 
@@ -141,16 +141,16 @@ describe("test button", () => {
 
   it("shows ✗ Invalid badge on failure", async () => {
     vi.mocked(tauriCommands.testApiKey).mockResolvedValueOnce(false);
-    setupMocks({ claudeApiKey: "sk-ant-bad" });
+    setupMocks({ googleMapsKey: "AIza-bad" });
     render(<SettingsModal isOpen onClose={onClose} />);
     const testBtns = screen.getAllByRole("button", { name: /^test$/i });
-    // index 2 = Anthropic key Test button (Mapbox=0, Google Maps=1, Anthropic=2)
-    await act(async () => { fireEvent.click(testBtns[2]); });
+    // index 1 = Google Maps key Test button (Mapbox=0, Google Maps=1)
+    await act(async () => { fireEvent.click(testBtns[1]); });
     await waitFor(() => expect(screen.getByText("✗ Invalid")).toBeInTheDocument());
   });
 
   it("test button is disabled when no key is stored and input is empty", () => {
-    setupMocks({ mapboxToken: null, claudeApiKey: null });
+    setupMocks({ mapboxToken: null });
     render(<SettingsModal isOpen onClose={onClose} />);
     const testBtns = screen.getAllByRole("button", { name: /^test$/i });
     testBtns.forEach((btn) => expect(btn).toBeDisabled());
@@ -164,15 +164,15 @@ describe("test button", () => {
     const { dispatch } = setupMocks();
     vi.mocked(tauriCommands.testApiKey).mockResolvedValueOnce(true);
     render(<SettingsModal isOpen onClose={onClose} />);
-    const anthropicInput = document.body.querySelectorAll("input")[2] as HTMLInputElement;
-    fireEvent.change(anthropicInput, { target: { value: "sk-ant-newkey" } });
+    const googleInput = document.body.querySelectorAll("input")[1] as HTMLInputElement;
+    fireEvent.change(googleInput, { target: { value: "AIza-newkey" } });
     // Simulate the race: blur fires first (savedValue still null in props),
     // then the Test button click resolves.
-    await act(async () => { fireEvent.blur(anthropicInput); });
-    expect(dispatch).toHaveBeenCalledWith({ type: "SET_CLAUDE_API_KEY", key: "sk-ant-newkey" });
+    await act(async () => { fireEvent.blur(googleInput); });
+    expect(dispatch).toHaveBeenCalledWith({ type: "SET_GOOGLE_MAPS_KEY", key: "AIza-newkey" });
     const testBtns = screen.getAllByRole("button", { name: /^test$/i });
-    await act(async () => { fireEvent.click(testBtns[2]); });
-    expect(tauriCommands.testApiKey).toHaveBeenCalledWith("claude_api_key", "sk-ant-newkey");
+    await act(async () => { fireEvent.click(testBtns[1]); });
+    expect(tauriCommands.testApiKey).toHaveBeenCalledWith("google_maps_key", "AIza-newkey");
     await waitFor(() => expect(screen.getByText("✓ Valid")).toBeInTheDocument());
   });
 

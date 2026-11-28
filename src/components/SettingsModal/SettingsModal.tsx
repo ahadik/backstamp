@@ -30,7 +30,6 @@ function makeKeyTester(account: string) {
   };
 }
 
-const testAnthropicKey = makeKeyTester("claude_api_key");
 const testGoogleMapsKey = makeKeyTester("google_maps_key");
 
 async function testMapboxKey(key: string): Promise<TestResult> {
@@ -207,16 +206,6 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             settingKey="google_maps_key"
             onTest={testGoogleMapsKey}
             onSaved={(val) => dispatch({ type: "SET_GOOGLE_MAPS_KEY", key: val })}
-          />
-          <hr className="divider" />
-          <KeyField
-            label="Anthropic API Key"
-            hint="Required for Vibe Tag natural-language metadata entry."
-            placeholder="sk-ant-…"
-            savedValue={state.claudeApiKey}
-            settingKey="claude_api_key"
-            onTest={testAnthropicKey}
-            onSaved={(val) => dispatch({ type: "SET_CLAUDE_API_KEY", key: val })}
           />
         </div>
         <div className={styles.footer}>

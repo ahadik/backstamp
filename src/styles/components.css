@@ -2,7 +2,7 @@
    Two tiers:
    - .btn (high-level): pill-shaped. Top-bar global actions and modal Save buttons.
    - .btn + .btn-low: 8px radius. Buttons inside the inspector and secondary
-     actions inside modals (Manage API Keys, Vibe It, etc.). */
+     actions inside modals (Manage API Keys, etc.). */
 .btn {
   display: inline-flex;
   align-items: center;

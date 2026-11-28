@@ -101,9 +101,6 @@ function App() {
       tauriCommands.getApiKey("google_maps_key").then((key) => {
         if (key) uiDispatch({ type: "SET_GOOGLE_MAPS_KEY", key });
       }).catch((err) => reportError("Failed to load the saved Google Maps key", err));
-      tauriCommands.getApiKey("claude_api_key").then((key) => {
-        if (key) uiDispatch({ type: "SET_CLAUDE_API_KEY", key });
-      }).catch((err) => reportError("Failed to load the saved Claude API key", err));
     }
 
     hydrateSession();
