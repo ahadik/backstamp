@@ -6,11 +6,11 @@ I am shooting film photos more often now, as well as taking pictures on a new mi
 ### High-level
 
 1. Must run as a native app on my Mac OS desktop
-2. Ideally uses web-based UI languages (React, CSS, etc) so that I can inspect and adjust the code manually
+2. Built with Swift and SwiftUI using standard macOS controls (push buttons, pop-up menus, sheets, alerts, the window toolbar, an inspector column) so it looks and behaves like a first-party Mac app
 3. Must be able to read, write, modify files from disk
 4. Must write meta-data in an industry standard (EXIF, XMP, IPTC, etc) that can be interpreted by tools like Apple Photos, Lightroom, etc
 5. The visual design follows the macOS 26 design language: liquid glass controls, the macOS 26 system font stack (SF Pro), standard macOS 26 system button and text colors, and border radii using multiples of a 4px base unit.
-6. The app must support dark mode. Dark mode is enabled automatically when the system is set to dark mode (`prefers-color-scheme: dark`). There is no in-app toggle; the app always follows the system setting. All UI elements — photo grid, inspector panel, map overlay, top bar, floating controls, and modals — must render correctly in both light and dark mode.
+6. The app must support dark mode. Dark mode is enabled automatically when the system appearance is dark. There is no in-app toggle; the app always follows the system setting. All UI elements — photo grid, inspector panel, map overlay, top bar, floating controls, and modals — must render correctly in both light and dark mode.
 7. The software runs in sessions and a session persists across opening and closing the app, including all imported photos, GPX files, pending changes, and rollback history. I can clear a session at any time to start a new session. A confirmation dialog is shown before the session is cleared.
 8. Only one session can exist at a time. The app cannot be opened in multiple windows or instances simultaneously.
 9. Clearing a session discards all imported photos, GPX files, un-applied pending changes, and the full change history. Metadata that was already written to disk via a prior Apply is unaffected.
@@ -198,53 +198,10 @@ I am shooting film photos more often now, as well as taking pictures on a new mi
     3. Film does not have a universal EXIF equivalent for all workflows; the app must define a consistent storage strategy (e.g. XMP custom namespace field and/or structured keyword convention) so it round-trips reliably across sessions.
     4. The option corpus matching rules should be deterministic (e.g., whitespace trimming, case sensitivity rules, and duplicate handling) so that “Kodak Gold 200” and “kodak gold 200” do not behave unexpectedly.
 
-### Vibe Tag
+### Accounts & API keys
 
-1. A small chat box is shown for free-text entry.
-2. A user can enter a prompt describing how they want the meta-data for the selected photos to be updated.
-    1. The prompt can address any number of the categories (Date & Time, Camera Details, Location).
-    2. An LLM parses out specific meta-data values to be applied based on the prompt.
-        1. Uses Claude
-        2. User sets their own API key to Claude to use
-    3. The prompt uses natural language like
-        1. “These photos were all taken at noon” → 12:00 PM
-        2. “These photos were taken in Golden Gate Park” → GPP Coordinates
-        3. “These photos were taken on Christmas last year” → 12/25/2025
-3. After hitting enter, a preview set of suggested meta-data updates is displayed. The user can select “Accept” or “Follow Up”
-    1. Accept queues the suggested metadata as pending changes on the selected photos, exactly as if the values had been set manually in the Inspector Panel. Changes are not written to disk until the user clicks Apply in the Control Bar.
-    2. Follow Up brings the prior suggestion into the chat context, and allows the user to provide feedback e.g. “I meant Portland, Maine, not Portland, Oregon”
-4. Vibe Tag EXIF compatibility constraints:
-    1. The Vibe Tag can only set metadata values within the following whitelist. It will not set or adjust any other metadata values:
-        1. Capture Date/Time
-        2. Timezone (IANA timezone name, applied via the Inspector Panel Time Zone field)
-        3. Camera details (body, lens, film)
-        4. Location (latitude/longitude, derived via geocoding as needed)
-    2. Any parsing, geocoding, or other processing required to convert the user’s natural language into a concrete value within the whitelist is handled by the Vibe Tagger before writing.
-    3. If the user’s input implies a metadata change that cannot be mapped to one of the whitelisted fields, the input is rejected with an error and no metadata is written.
-    4. There is no response given from the model other than a valid, parseable metadata object, or an error response “I couldn’t figure out what you meant”.
-
-### Settings & API Keys
-
-1. The app has a Settings panel accessible via a gear icon or menu item in the top bar. It contains all user configuration that persists across sessions.
-2. External API keys required for full functionality:
-    1. **Anthropic API key** — required for the Vibe Tag feature (Claude integration).
-    2. **Mapbox API key** — required for map rendering, GPX route thumbnails, and as the fallback for location search when no Google Maps key is provided. Users must supply their own Mapbox public token (`pk.*`).
-    3. **Google Maps API key** — optional. When provided, replaces Mapbox geocoding for location search (type-ahead suggestions and coordinate lookup). Map rendering always uses Mapbox regardless of whether this key is set.
-3. Each key is entered in a labelled text field. The field masks the key after entry (shows a truncated prefix and dots for the remainder). A "Show / Hide" toggle reveals the full key on demand.
-4. A "Test" button appears next to each key field. Clicking it makes a lightweight API call to verify the key is valid and returns a success or failure indicator inline.
-5. When a key is absent or invalid:
-    1. **Anthropic key missing or invalid** — the Vibe Tag section in the Inspector Panel is replaced with a message explaining that an Anthropic API key is required, with a button that opens Settings directly to the key field.
-    2. **Mapbox key missing or invalid** — the Map Panel, the mini-map in the Location section, and location type-ahead search are all replaced with a placeholder message explaining that a Mapbox API key is required, with the same direct-to-Settings button. GPX file import is also blocked and surfaces the same prompt.
-    3. **Google Maps key absent** — location search falls back to Mapbox geocoding automatically. No degraded UI is shown; the fallback is seamless.
-    4. **Google Maps key present but invalid** — an inline error is shown in the location search field when a search fails. The user can clear the key in Settings to revert to Mapbox geocoding.
-6. Location search behavior:
-    1. When a Google Maps API key is set, location type-ahead search and coordinate lookup use the Google Maps Geocoding API.
-    2. When no Google Maps API key is set, location search falls back to the Mapbox Geocoding API (requires a valid Mapbox key).
-    3. In both cases, map rendering is always powered by Mapbox.
-7. The app does not require any key to be set in order to open or use core photo management, date/time, and camera metadata features.
-8. Keys are stored securely and never written to disk in plaintext. They persist across sessions and survive session clears.
-9. A "Remove" action is available for each key to delete it from secure storage entirely.
-10. The Settings panel is a modal overlay that covers the full app window. It is not a state of the Inspector Panel and does not replace or affect any part of the main view. The Inspector Panel remains unchanged while Settings is open (though it is visually covered by the modal).
+1. The app requires no accounts, sign-ins or API keys. Maps, location search and GPX route thumbnails use Apple's MapKit; timezone lookup from coordinates runs offline against a bundled database.
+2. Settings that persist across sessions and survive session clears (working timezone, grid size, map panel height) are stored in the session database.
 
 ### Compatibility & acceptance criteria
 

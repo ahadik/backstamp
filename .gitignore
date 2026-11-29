@@ -1,16 +1,10 @@
-# dependencies
-node_modules
-
-# build artifacts
-dist
-dist-ssr
-
-# Tauri
-src-tauri/target
+# Swift build output
+.build
+build
 
 # ExifTool bundled resources (install manually — see README)
-src-tauri/resources/exiftool
-src-tauri/resources/lib/
+Resources/exiftool/exiftool
+Resources/exiftool/lib/
 
 # env
 .env
