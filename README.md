@@ -1,6 +1,6 @@
 # Backstamp
 
-A native macOS app for bulk-editing photo metadata. Designed for film photographers and mirrorless camera users whose photos lack GPS, have wrong timestamps, or have no metadata at all. Built with Tauri + React + TypeScript.
+A native macOS app for bulk-editing photo metadata. Designed for film photographers and mirrorless camera users whose photos lack GPS, have wrong timestamps, or have no metadata at all. A native Swift and SwiftUI app.
 
 ![Backstamp](./media/backstamp.png)
 
@@ -72,11 +72,11 @@ Write your changes to disk only when you're ready, and rollback changes if you'v
 ## FAQs
 1. **Can I just install this like a regular app?** Yes on Apple Silicon Macs you can download the DMG from the [Releases page](/releases) and install it just like any other Mac app. Following the instructions in the Install section for details.
 
-2. **Do I need to configure anything to use this?** Yes! Basic functionality works out of the box. However, you will need to provide a MapBox API key for location functionality (and also an optional Google Maps API key for improved geocoding). See the API Keys section below for details.
+2. **Do I need to configure anything to use this?** No. The native app needs no accounts or API keys: maps, location search and route thumbnails use Apple's MapKit, and timezone lookup is offline.
 
 3. **Does this work with Lightroom and other photo management software?** Yes. However you will need to ensure that your photo management software writes metadata to the image files or sidecars instead of internal application databases. See the Lightroom workflow section below for details.
 
-4. **Does this cost money?** The app distributed here is free as you need to provide your own API keys for full functionality. However, in the future a turnkey managed app may be released for a cost.
+4. **Does this cost money?** No. The app is free and has no paid dependencies.
 
 ## Specifications
 
@@ -92,7 +92,7 @@ For JPEG, TIFF, and HEIC, metadata is written inline via an atomic temp-file + r
 
 **Prebuilt DMG** — Apple Silicon (M-series) Macs only. Build it yourself for Intel Macs.
 
-**Build from source** — macOS only. The app depends on macOS-specific facilities (Keychain for API-key storage, native NSMenu context menus, WKWebView via Tauri) and ships ExifTool for the bundled system Perl at `/usr/bin/perl`. Windows and Linux are not supported.
+**Build from source** — macOS 15 or later. The app is built on SwiftUI, AppKit and MapKit and ships ExifTool for the system Perl at `/usr/bin/perl`. Windows and Linux are not supported.
 
 ## Install
 
@@ -106,31 +106,6 @@ Because the build is not yet signed by Apple, the first launch will be blocked b
 You only need to do this once per installed version.
 
 ## Usage
-### API Keys
-
-Backstamp uses three external API keys, all entered in **Settings** (gear icon in the top bar). Keys are stored in the macOS Keychain and never written to disk in plaintext.
-
-#### Mapbox (required)
-
-Required for map rendering, photo clustering, GPX route thumbnails, and location search fallback.
-
-1. Sign up or log in at [mapbox.com](https://www.mapbox.com).
-2. Go to **Account → Access tokens**.
-3. Copy the **Default public token** (starts with `pk.`), or create a new public token.
-4. Paste it into Backstamp → Settings → **Mapbox API Key**.
-
-#### Google Maps (optional)
-
-When set, replaces Mapbox for location type-ahead search and coordinate lookup. Map rendering always uses Mapbox regardless.
-
-1. Go to the [Google Cloud Console](https://console.cloud.google.com) and create or select a project.
-2. Open **APIs & Services → Library** and enable **Places API (New)**.
-   - Do not enable the legacy "Places API" — Backstamp uses the newer v1 API.
-3. Open **APIs & Services → Credentials** and click **Create credentials → API key**.
-4. Click the pencil icon to edit the new key, then under **API restrictions** choose **Restrict key** and select **Places API (New)**. Save.
-   - HTTP referrer restrictions do not apply to a desktop app, so leave application restrictions set to **None**.
-5. Paste the key (starts with `AIza`) into Backstamp → Settings → **Google Maps API Key**.
-
 ### Photo Management Workflows
 Most users likely use something like Adobe Lightroom to manage their photos.
 
@@ -149,87 +124,67 @@ Once you've made your changes in Backstamp, Apply your changes, and then select 
 **IMPORTANT!** If you make edits to Lighroom photos you MUST save metadata to files, even if you have done it before. Otherwise, if you read metadata from files that don't include your lighroom edits, all of your edits will be overwritten.
 
 ## Building Yourself
+
 ### Prerequisites
 
-- [NVM](https://github.com/nvm-sh/nvm) — Node version manager
-- [Rust](https://rustup.rs) — via `rustup`
-- Xcode Command Line Tools — `xcode-select --install`
-- ExifTool — see **ExifTool setup** below
+- macOS 15 or later with Xcode 26 or later (or the matching Command Line Tools: `xcode-select --install`). The app is built and tested with the Swift 6.4 toolchain.
+- ExifTool — see **ExifTool setup** below.
+
+There are no package managers or third-party Swift packages involved. The only dependency outside the Apple SDKs is the vendored ZoneDetect C library, which is compiled as part of the package.
 
 ### ExifTool setup
 
-ExifTool must be present in `src-tauri/resources/` before the app will build or run. It is not committed to the repository.
+ExifTool must be present in `Resources/exiftool/` before the app bundle can be built. It is not committed to the repository (only its `exiftool.config` is).
 
 1. Download and run the **macOS Package** installer from [exiftool.org](https://exiftool.org). This installs the ExifTool script to `/usr/local/bin/exiftool` and its companion library to `/usr/local/bin/lib/`.
 
 2. Copy both into the resources directory:
 
 ```sh
-cp /usr/local/bin/exiftool src-tauri/resources/exiftool
-chmod +x src-tauri/resources/exiftool
-mkdir -p src-tauri/resources/lib
-cp -r /usr/local/bin/lib/ src-tauri/resources/lib/
+cp /usr/local/bin/exiftool Resources/exiftool/exiftool
+chmod +x Resources/exiftool/exiftool
+cp -r /usr/local/bin/lib Resources/exiftool/lib
 ```
 
 3. Verify:
 
 ```sh
-src-tauri/resources/exiftool -ver
-# should print: 13.55 (or current version)
+Resources/exiftool/exiftool -ver
+# should print: 13.57 (or current version)
 ```
 
-ExifTool is a Perl script. It requires system Perl (`/usr/bin/perl`), which ships with all currently supported macOS versions. See the technical architecture doc for the full bundling story.
-
-### Setup
-
-```sh
-nvm use          # picks up .nvmrc
-npm install
-```
-
-Rust dependencies are fetched automatically by Cargo on first build.
+ExifTool is a Perl script. It requires system Perl (`/usr/bin/perl`), which ships with all currently supported macOS versions. When running from the source tree without the bundled copy, the app falls back to `/opt/homebrew/bin/exiftool` and `/usr/local/bin/exiftool`; the bundled copy is required for an app bundle.
 
 ### Development
 
 ```sh
-npm run tauri dev
+swift build            # compile
+swift run Backstamp    # run from the source tree
+swift test             # unit + integration tests
 ```
 
-Starts the Vite dev server and the Tauri window together. Hot-module reload is active for the frontend; Rust changes require a recompile (Tauri handles this automatically).
+Or open `Package.swift` in Xcode and run the `Backstamp` scheme. The integration tests run the real ExifTool against copies of the files in `test-fixtures/` and are skipped when ExifTool or the fixtures are missing.
 
-If ExifTool is not found in `src-tauri/resources/`, the Rust backend falls back to `/opt/homebrew/bin/exiftool` and `/usr/local/bin/exiftool` for development convenience. The bundled copy is required for a production build.
+Environment variables useful during development:
 
-### Testing
-
-Two independent test suites cover the frontend and Rust backend.
-
-**Frontend (Vitest + React Testing Library):**
-
-```sh
-npm test                # run once
-npm run test:watch      # watch mode
-npm run test:ui         # browser UI
-npm run test:coverage   # coverage report
-```
-
-Tests live alongside the source they cover (e.g. `SessionContext.test.ts` next to `SessionContext.tsx`). The suite covers state reducers, Tauri IPC argument shapes, utility logic (apply payload building, GPX timestamp matching, timezone offset calculation, metadata field derivation, selector grouping), drag-and-drop state machine, metadata inheritance and GPS interpolation, and component rendering for `PhotoTile`, `PhotoGrid`, `ImportModal`, `ApplyModal`, `SettingsModal`, `DateTimeSection`, `CameraSection`, `MapPanel`, `TopBar`, and `CameraConflictDialog`. Tauri IPC calls are mocked — no running desktop app is required.
-
-**Rust (Cargo):**
-
-```sh
-cd src-tauri
-cargo test
-```
-
-Unit tests live in `#[cfg(test)]` modules inside each source file. Integration tests live in `src-tauri/tests/`. The suite covers thumbnail resize logic, path key derivation, SQLite schema correctness, and metadata parsing from ExifTool JSON output. All tests run without a live ExifTool process — tests that require it are gated with `#[ignore]` and can be run with `cargo test -- --ignored`.
+| Variable | Effect |
+|---|---|
+| `BACKSTAMP_APP_DATA=/path` | Use an alternate data directory instead of `~/Library/Application Support/com.alexhadik.backstamp` |
+| `BACKSTAMP_RESOURCES=/path` | Extra directory to look for `exiftool` in |
+| `BACKSTAMP_SNAPSHOT=/path/shot.png` | On `SIGUSR1`, bring the window forward and write a PNG rendering of it to that path |
+| `BACKSTAMP_VIEWDUMP=1` | With the snapshot, also print the AppKit view tree (frames, scroll insets) to stderr |
+| `BACKSTAMP_MAPDEBUG=1` | Log map annotation state and key handling to stderr |
 
 ### Build
 
 ```sh
-npm run tauri build
+scripts/build-app.sh            # release build → build/Backstamp.app
+scripts/build-app.sh --debug    # debug build
 ```
 
-Produces an unsigned `.app` and `.dmg` in `src-tauri/target/release/bundle/`. The `src-tauri/resources/` directory (ExifTool script + library) is included in the bundle automatically via `tauri.conf.json`.
+The script compiles the package, then assembles `build/Backstamp.app` from the binary, `Resources/Info.plist`, the app icon, the timezone database bundle and ExifTool (script, `lib/` and `exiftool.config`), and ad-hoc signs it so it launches locally.
+
+To change the app icon, replace `icon/icon-src.png` and run `scripts/refresh-icon.sh`, which regenerates `Resources/AppIcon.icns` (pass `--clear-cache` to flush the Dock's icon cache as well).
 
 ### Code Signing & Notarization
 
@@ -256,26 +211,7 @@ security find-identity -v -p codesigning
 
 At [account.apple.com](https://account.apple.com) → **Sign-In and Security → App-Specific Passwords → Generate**, label it `backstamp-notarytool`. Copy the password — it cannot be retrieved later.
 
-**4. Configure `tauri.conf.json`**
-
-Add a `macOS` block inside `bundle`:
-
-```json
-"bundle": {
-  "active": true,
-  "targets": "all",
-  "icon": [ ... ],
-  "resources": ["resources/exiftool"],
-  "macOS": {
-    "signingIdentity": "Developer ID Application: Your Name (TEAMID)",
-    "hardenedRuntime": true
-  }
-}
-```
-
-`hardenedRuntime: true` is required for notarization to succeed.
-
-**5. Set signing environment variables**
+**4. Set signing environment variables**
 
 Create a gitignored `.env.release` at the repo root and `source` it before building:
 
@@ -286,41 +222,35 @@ export APPLE_PASSWORD="xxxx-xxxx-xxxx-xxxx"   # app-specific password from step 
 export APPLE_TEAM_ID="TEAMID"
 ```
 
-When all four are set:
-
-- Tauri's bundler runs `notarytool submit --wait` and `stapler staple` on the `.app` during `tauri build`.
-- The `release:build` script then submits the resulting DMG to `notarytool` and staples that too. (Tauri does not staple the DMG wrapper itself — only the `.app` inside — so the wrapping happens in [scripts/release-build.sh](scripts/release-build.sh).)
+When all four are set, `scripts/release-build.sh` signs the app with the hardened runtime and a secure timestamp, notarizes and staples the `.app`, wraps it in a DMG, then notarizes and staples the DMG too.
 
 #### Per-release build
 
 ```sh
 source .env.release
-npm run release:build
+scripts/release-build.sh
 ```
 
-Build time increases by 1–5 minutes for the notary round-trip.
+Build time increases by 2–8 minutes for the two notary round-trips.
 
 #### Verifying the signed build
 
 ```sh
 # Signature is valid
-codesign --verify --deep --strict --verbose=2 \
-  src-tauri/target/release/bundle/macos/Backstamp.app
+codesign --verify --deep --strict --verbose=2 build/Backstamp.app
 
 # Notarization ticket is stapled to the DMG
-stapler validate src-tauri/target/release/bundle/dmg/backstamp_<version>_aarch64.dmg
+stapler validate build/backstamp_<version>_aarch64.dmg
 
 # Gatekeeper accepts it
-spctl --assess --type execute --verbose=4 \
-  src-tauri/target/release/bundle/macos/Backstamp.app
+spctl --assess --type execute --verbose=4 build/Backstamp.app
 # Expect: "accepted, source=Notarized Developer ID"
 ```
 
 To simulate the end-user download experience (locally-built DMGs have no `com.apple.quarantine` attribute, so they always open without warning):
 
 ```sh
-xattr -w com.apple.quarantine "0083;$(date +%s);Safari;" \
-  src-tauri/target/release/bundle/dmg/backstamp_<version>_aarch64.dmg
+xattr -w com.apple.quarantine "0083;$(date +%s);Safari;" build/backstamp_<version>_aarch64.dmg
 ```
 
 Mount the DMG and open the app. No Gatekeeper warning = success.
@@ -329,7 +259,7 @@ Mount the DMG and open the app. No Gatekeeper warning = success.
 
 - **"Errors uploading to the Apple notary service"** — `APPLE_ID` / `APPLE_PASSWORD` mismatch, or your real Apple ID password was used instead of the app-specific one.
 - **"The signature does not include a secure timestamp"** — `codesign` needs network access to Apple's timestamp server.
-- **Hardened-runtime rejection involving the bundled `exiftool`** — add a `bundle.macOS.entitlements` file granting `com.apple.security.cs.disable-library-validation`. Try without first.
+- **Hardened-runtime rejection involving the bundled `exiftool`** — the script is run by `/usr/bin/perl`, not loaded as a library, so this should not occur; if it does, check that `Resources/exiftool/exiftool` is a plain file and not a symlink.
 
 ### Releasing
 
@@ -339,110 +269,55 @@ See [RELEASING.md](RELEASING.md) for the version-bump → build → smoke-test �
 
 ```
 backstamp/
-├── src/                                    # React + TypeScript frontend
-│   ├── components/
-│   │   ├── TopBar/                         # Apply, Roll Back, Reset buttons + photo count
-│   │   ├── ApplyModal/                     # Two-phase apply progress overlay (applying → undoing)
-│   │   ├── ImportModal/                    # Import progress overlay with cancel button and error list
-│   │   ├── SettingsModal/                  # API key management (Mapbox, Google Maps)
-│   │   ├── common/
-│   │   │   ├── CameraConflictDialog/       # Gap-drop camera data conflict resolution
-│   │   │   ├── ConfirmDialog/              # Generic confirmation overlay
-│   │   │   ├── CorpusComboBox/             # Searchable corpus-backed dropdown (make/model/lens/film)
-│   │   │   ├── DevLogModal/                # Dev-mode error log viewer
-│   │   │   └── ErrorModal/                 # User-facing error display
-│   │   ├── PhotoManager/
-│   │   │   ├── FloatingControls/           # Import Photos, Remove, Grid Size controls
-│   │   │   ├── SubBar/                     # Secondary action bar
-│   │   │   └── PhotoGrid/                  # Thumbnail grid
-│   │   │       ├── PhotoTile.tsx           # Individual photo tile with pending-change indicator
-│   │   │       ├── DayBlockHeader.tsx      # Sticky day group headers
-│   │   │       ├── GapDropZone.tsx         # Drag-and-drop insertion targets
-│   │   │       └── GpxTile.tsx             # GPX file tile with route thumbnail
-│   │   ├── InspectorPanel/
-│   │   │   ├── DateTimeSection/            # Date, time, timezone, hour-increment controls
-│   │   │   ├── CameraSection/              # Make, Model, Lens, Film corpus comboboxes
-│   │   │   └── LocationSection/            # Mapbox mini-map, geocoding search, timezone mismatch alert
-│   │   └── MapPanel/                       # Full-width Mapbox panel with photo clusters + GPX routes
-│   ├── hooks/
-│   │   ├── useDragDrop.ts                  # Drag-reorder state machine
-│   │   └── useMetadataInheritance.ts       # Gap-drop timestamp interpolation + GPS lerp
-│   ├── state/
-│   │   ├── SessionContext.tsx              # Photos, selection, pending changes, undo history, GPX
-│   │   ├── CorpusContext.tsx               # Camera / lens / film option lists with recent-use tracking
-│   │   ├── UIContext.tsx                   # Grid columns, map height, working timezone, API keys
-│   │   ├── DevLogContext.tsx               # Dev-mode console error/warning capture
-│   │   └── selectors.ts                    # groupPhotosByDay() and flat ordering helpers
-│   ├── lib/
-│   │   ├── tauri.ts                        # Typed wrappers for all Tauri IPC commands
-│   │   ├── applyUtils.ts                   # Builds ApplyPayload with UTC offset computation
-│   │   ├── gpxMatching.ts                  # Track-point matching with timestamp interpolation
-│   │   ├── inspectorUtils.ts               # deriveFieldValue(), buildPendingChange()
-│   │   ├── timezone.ts                     # DST-correct UTC offset calculation
-│   │   └── timezones.ts                    # IANA timezone list
-│   ├── test/                               # Test harness setup
-│   │   ├── setup.ts                        # jest-dom + ResizeObserver mock
-│   │   └── smoke.test.ts
-│   └── styles/                             # Global CSS design system (tokens, layout, typography, components)
-│
-└── src-tauri/                              # Rust backend
-    ├── resources/
-    │   ├── exiftool                        # ExifTool CLI script (not committed — see setup)
-    │   └── lib/                            # ExifTool Perl library (not committed — see setup)
-    ├── tests/
-    │   └── import_integration.rs           # Integration tests (DB schema, path key stability)
-    └── src/
-        ├── commands/                       # Tauri IPC handlers
-        │   ├── photos.rs                   # import_photos, import_cancel, find_xmp_sidecars, remove_photos, reorder_photos
-        │   ├── session.rs                  # load_session, clear_session
-        │   ├── metadata.rs                 # apply_changes, apply_cancel, rollback, reset_photos, set/clear_pending_changes
-        │   ├── thumbnails.rs               # get_thumbnail
-        │   ├── corpus.rs                   # load/add/remove/record corpus entries
-        │   ├── gpx.rs                      # import_gpx, remove_gpx, save_gpx_thumbnail
-        │   ├── timezone.rs                 # resolve_timezone (via tzf-rs v1)
-        │   ├── context_menu.rs             # show_photo_context_menu (native macOS)
-        │   └── settings.rs                 # get_setting, set_setting (SQLite-backed)
-        ├── exiftool.rs                     # ExifTool subprocess (-stay_open mode)
-        ├── write_metadata.rs               # Field-to-ExifTool tag translation, inline + XMP sidecar writes
-        ├── thumbnail.rs                    # SHA-256 keyed thumbnail generation (Lanczos3)
-        ├── session.rs                      # SQLite schema, migrations (v0–v7), init
-        ├── gpx.rs                          # GPX parsing + track-point extraction
-        ├── corpus_seed.rs                  # Seeded camera/lens/film data
-        └── lib.rs                          # AppState, plugin wiring, command registration
+├── Package.swift                    # SwiftPM manifest: ZoneDetect, BackstampCore, Backstamp, tests
+├── Sources/
+│   ├── ZoneDetect/                  # Vendored C library: offline lat/lng → IANA timezone (BSD-2)
+│   ├── BackstampCore/               # Everything that is not a view
+│   │   ├── Models/                  # Metadata, Photo, GpxFile, CorpusEntry, PhotoFilters
+│   │   ├── Logic/                   # DateTimeKit (DST rules), Selectors, GpxMatching, TrackScrub,
+│   │   │                            # Inheritance (drop rules), ApplyPayload, Timezones, Palette
+│   │   ├── Backend/                 # SQLite session store + migrations, ExifTool driver,
+│   │   │                            # thumbnails (ImageIO), GPX parser, metadata read/write,
+│   │   │                            # import/apply/refresh pipelines
+│   │   └── Resources/               # timezone21.bin (ZoneDetect database)
+│   └── Backstamp/                   # The app
+│       ├── App/                     # BackstampApp (scenes, menus), AppModel (orchestration)
+│       ├── State/                   # SessionStore, UIStore, CorpusStore, error reporting
+│       └── Views/                   # Window toolbar, grid, inspector, map, dialogs, preview
+├── Tests/BackstampCoreTests/        # Unit tests + ExifTool integration tests
+├── Resources/
+│   ├── Info.plist                   # Bundle metadata and version
+│   ├── AppIcon.icns                 # Generated by scripts/refresh-icon.sh from icon/icon-src.png
+│   └── exiftool/                    # ExifTool script + lib/ (not committed — see setup) + exiftool.config
+├── scripts/
+│   ├── build-app.sh                 # Assembles build/Backstamp.app
+│   ├── refresh-icon.sh              # Regenerates the .icns
+│   ├── release-pre-build.sh         # Version bump, payload check, release notes stub, build + tests
+│   ├── release-build.sh             # Signed + notarized .app and DMG
+│   ├── release-publish.sh           # Tag + GitHub release
+│   └── release-downloads.sh         # Download counts from GitHub
+├── test-fixtures/                   # Sample RAW/TIFF/XMP/GPX files used by the integration tests
+├── product-specs/                   # PRD, architecture notes and the phased implementation plans
+└── release-notes/                   # One markdown file per released version
 ```
 
 ## Architecture
 
-See [`product-requirements/technical-architecture.md`](product-requirements/technical-architecture.md) for the full technical design. Key decisions:
+See [`product-specs/technical-architecture.md`](product-specs/technical-architecture.md) for the full technical design. Key decisions:
 
-- **Tauri v2** — native macOS window via WKWebView; Rust handles all file I/O
-- **ExifTool** (bundled) — the only tool with full coverage of all target RAW formats and EXIF/XMP/IPTC standards; runs in `-stay_open` mode for low-latency reads; writes via inline temp-file-rename (JPEG/HEIC) or XMP sidecar (RAW)
-- **SQLite** (`rusqlite` with bundled feature) — session persistence, rollback history, corpus storage, settings
-- **tzf-rs v1** — fast timezone-from-coordinates lookup (no network required)
-- **Mapbox GL JS** — map rendering, photo clustering, GPX route overlays, and location search fallback (user-supplied API key)
-- **Google Maps Places API (New)** — optional; replaces Mapbox for location type-ahead search and coordinate lookup when a Google Maps key is configured (user-supplied API key)
-- No external state library — React `useReducer` + `useContext` only
+- **Swift + SwiftUI + AppKit** — a native macOS app with standard controls, a split window toolbar, a standard inspector column, sheets, alerts and context menus
+- **ExifTool** (bundled) — the only tool with full coverage of all target RAW formats and EXIF/XMP/IPTC standards; runs in `-stay_open` mode for low-latency reads; writes via inline temp-file-rename (JPEG/HEIC/TIFF) or XMP sidecar (RAW)
+- **SQLite** (the system library) — session persistence, rollback history, corpus storage, settings; the schema and migrations are unchanged since 1.x, so existing sessions open as is
+- **ZoneDetect** (vendored) — offline timezone-from-coordinates lookup
+- **MapKit** — map rendering, photo clustering, GPX route overlays, route thumbnails, and location search; no API keys or accounts
+- **ImageIO** — thumbnail generation
+- `@Observable` stores and plain Swift logic types; no third-party Swift packages
 
 ## Backstamp Backstory
 ### Product requirements
 
-See [`product-requirements/prd.md`](product-requirements/prd.md).
+See [`product-specs/prd.md`](product-specs/prd.md).
 
-### Implementation plan
+### Design
 
-Phased plans live in [`product-specs/planning/`](product-specs/planning/).
-
-| Phase | Plan | Status |
-|---|---|---|
-| 0 — Scaffold | [00-scaffold.md](product-specs/planning/00-scaffold.md) | Complete |
-| 1 — Thumbnail generation & display | [01-thumbnails.md](product-specs/planning/01-thumbnails.md) | Complete |
-| 2 — Full import pipeline + metadata reading | [03-import-pipeline.md](product-specs/planning/03-import-pipeline.md) | Complete |
-| 3 — Photo grid: day blocks, selection, drag-and-drop | [04-photo-grid.md](product-specs/planning/04-photo-grid.md) | Complete |
-| 4 — Inspector Panel fields with live editing | [05-inspector-panel.md](product-specs/planning/05-inspector-panel.md) | Complete |
-| 5 — Apply / Rollback / Reset pipeline | [06-apply-rollback-reset.md](product-specs/planning/06-apply-rollback-reset.md) | Complete |
-| 6 — Native macOS context menu | [07-context-menu.md](product-specs/planning/07-context-menu.md) | Complete |
-| 7 — Map Panel (Mapbox) + Location section | [08-map-panel-location.md](product-specs/planning/08-map-panel-location.md) | Complete |
-| 8 — GPX import and auto-tagging | [09-gpx-import-autotagging.md](product-specs/planning/09-gpx-import-autotagging.md) | Complete |
-| 9 — Camera/Lens/Film corpus UI | [10-camera-corpus-ui.md](product-specs/planning/10-camera-corpus-ui.md) | Complete |
-| 10 — Vibe Tag / Claude integration | [11-vibe-tag.md](product-specs/planning/11-vibe-tag.md) | Removed in v1.0.0 |
-| 11 — Session persistence and restore | [12-session-persistence.md](product-specs/planning/12-session-persistence.md) | Complete |
+Colour tokens and the light/dark mock-ups live in [`product-specs/`](product-specs/) (`colors.md`, `mockup.png`, `mockup-dark-mode.png`).

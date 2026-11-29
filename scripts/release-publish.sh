@@ -1,8 +1,10 @@
 #!/bin/bash
+# Tag the current commit and create the GitHub release with the DMG attached.
 set -e
+cd "$(dirname "$0")/.."
 
-PKG_VERSION=$(node -p "require('./package.json').version")
-TAG="v$PKG_VERSION"
+VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Resources/Info.plist)
+TAG="v$VERSION"
 ARCH=$(uname -m)
 case "$ARCH" in
   arm64) DMG_ARCH="aarch64" ;;
@@ -10,13 +12,13 @@ case "$ARCH" in
   *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
 esac
 
-DMG_PATH="src-tauri/target/release/bundle/dmg/backstamp_${PKG_VERSION}_${DMG_ARCH}.dmg"
+DMG_PATH="build/backstamp_${VERSION}_${DMG_ARCH}.dmg"
 NOTES_FILE="release-notes/${TAG}.md"
 
 echo "==> Pre-flight checks for $TAG"
 
 if [ ! -f "$DMG_PATH" ]; then
-  echo "Error: DMG not found at $DMG_PATH. Run 'npm run release:build' first."
+  echo "Error: DMG not found at $DMG_PATH. Run scripts/release-build.sh first."
   exit 1
 fi
 
@@ -29,12 +31,11 @@ fi
 # Refuse to publish a DMG that isn't notarized + stapled. Without this, an
 # un-notarized build (e.g. one produced with ALLOW_UNNOTARIZED=1, or before
 # .env.release was sourced) could be tagged and shipped, and every user would
-# hit a Gatekeeper block — the v0.2.0 failure class. stapler validate checks the
-# ticket is present and embedded in the DMG.
+# hit a Gatekeeper block — the v0.2.0 failure class.
 if ! xcrun stapler validate "$DMG_PATH" >/dev/null 2>&1; then
   echo "Error: $DMG_PATH is not notarized/stapled."
   echo "Users would hit a Gatekeeper block. Rebuild with .env.release sourced"
-  echo "(see 'npm run release:build') before publishing."
+  echo "(see scripts/release-build.sh) before publishing."
   exit 1
 fi
 echo "  Notarization: stapled ticket valid"

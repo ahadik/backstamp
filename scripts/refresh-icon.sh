@@ -1,18 +1,23 @@
 #!/bin/bash
+# Regenerate Resources/AppIcon.icns from icon/icon-src.png.
+#
+# Content is scaled to the macOS Tahoe safe area (826px within a 1024px canvas);
+# icons that fill the full 1024px appear oversized in the Tahoe dock. Pass
+# --clear-cache to also flush the system icon caches (needs sudo) so the Dock
+# and Finder pick the new icon up without a logout.
 set -e
+cd "$(dirname "$0")/.."
 
 ICON_SOURCE="icon/icon-src.png"
-ICONS_DIR="src-tauri/icons"
-ICONSET_DIR="/tmp/backstamp.iconset"
-PADDED_SOURCE="/tmp/backstamp_padded.png"
+ICON_OUT="Resources/AppIcon.icns"
+ICONSET_DIR=$(mktemp -d /tmp/backstamp.iconset.XXXX)/backstamp.iconset
+PADDED_SOURCE=$(mktemp /tmp/backstamp_padded.XXXX).png
 
 if [ ! -f "$ICON_SOURCE" ]; then
   echo "Error: icon source not found at $ICON_SOURCE"
   exit 1
 fi
 
-# Scale content to the macOS Tahoe safe area (826px within a 1024px canvas).
-# Icons that fill the full 1024px appear oversized in the Tahoe dock.
 echo "Applying Tahoe safe area (826px content on 1024px canvas)..."
 SWIFT_SCRIPT=$(mktemp /tmp/pad_icon.XXXX.swift)
 cat > "$SWIFT_SCRIPT" << 'SWIFT'
@@ -43,16 +48,9 @@ SWIFT
 swift "$SWIFT_SCRIPT" "$ICON_SOURCE" "$PADDED_SOURCE"
 rm "$SWIFT_SCRIPT"
 
-# Use Tauri CLI for Android/iOS/Windows APPX/.ico formats.
-# macOS-specific files (.icns + PNGs) are overwritten below.
-echo "Generating Android/iOS/Windows formats..."
-npx @tauri-apps/cli icon "$PADDED_SOURCE"
-
-# Build .iconset using sips (macOS native color management, preserves Display P3)
+# Build the .iconset with sips (native colour management, preserves Display P3).
 echo "Building iconset with sips..."
-rm -rf "$ICONSET_DIR"
 mkdir -p "$ICONSET_DIR"
-
 resize() { sips -z "$1" "$1" "$PADDED_SOURCE" --out "$2" -s formatOptions best > /dev/null; }
 
 resize 16  "$ICONSET_DIR/icon_16x16.png"
@@ -66,27 +64,16 @@ resize 512 "$ICONSET_DIR/icon_256x256@2x.png"
 resize 512 "$ICONSET_DIR/icon_512x512.png"
 cp "$PADDED_SOURCE" "$ICONSET_DIR/icon_512x512@2x.png"
 
-echo "Generating .icns with iconutil..."
-iconutil -c icns "$ICONSET_DIR" -o "$ICONS_DIR/icon.icns"
-rm -rf "$ICONSET_DIR" "$PADDED_SOURCE"
+echo "Generating $ICON_OUT with iconutil..."
+iconutil -c icns "$ICONSET_DIR" -o "$ICON_OUT"
+rm -rf "$(dirname "$ICONSET_DIR")" "$PADDED_SOURCE"
 
-echo "Generating macOS PNG sizes with sips..."
-resize_src() { sips -z "$1" "$1" "$ICON_SOURCE" --out "$2" -s formatOptions best > /dev/null; }
-resize_src 32  "$ICONS_DIR/32x32.png"
-resize_src 64  "$ICONS_DIR/64x64.png"
-resize_src 128 "$ICONS_DIR/128x128.png"
-resize_src 256 "$ICONS_DIR/128x128@2x.png"
-resize_src 512 "$ICONS_DIR/icon.png"
+if [ "${1:-}" = "--clear-cache" ]; then
+  echo "Clearing macOS icon cache (requires sudo)..."
+  sudo rm -rf /Library/Caches/com.apple.iconservices.store
+  sudo find /private/var/folders -name "com.apple.dock.iconcache" -delete 2>/dev/null || true
+  echo "Restarting Dock..."
+  killall Dock
+fi
 
-echo "Clearing Rust build cache..."
-rm -rf src-tauri/target/debug/build/backstamp-*
-rm -f src-tauri/target/debug/Backstamp
-
-echo "Clearing macOS icon cache (requires sudo)..."
-sudo rm -rf /Library/Caches/com.apple.iconservices.store
-sudo find /private/var/folders -name "com.apple.dock.iconcache" -delete 2>/dev/null || true
-
-echo "Restarting Dock..."
-killall Dock
-
-echo "Done. Restart tauri dev to pick up the new icon."
+echo "Done. Rebuild the app (scripts/build-app.sh) to pick up the new icon."
